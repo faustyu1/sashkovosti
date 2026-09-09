@@ -125,7 +125,7 @@ func (s *Server) postComment(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusCreated, newCommentDTO{Comment: commentDTO{
 		ID:     created.ID,
-		Author: authorDTO{Name: user.DisplayName, Username: str(user.Username)},
+		Author: authorDTO{Name: user.DisplayName, Username: str(user.Username), PhotoUrl: user.PhotoUrl},
 		Text:   body,
 		At:     created.CreatedAt.Time.UTC(),
 	}})

@@ -49,6 +49,8 @@ export interface Author {
   name: string;
   /** Telegram-логин без собаки. У «Редакции» его нет. */
   username?: string;
+  /** Аватар из Telegram. У «Редакции» его нет. */
+  photoUrl?: string;
 }
 
 export interface FeedItem {

@@ -21,8 +21,9 @@ type rubricDTO struct {
 }
 
 type authorDTO struct {
-	Name     string `json:"name"`
-	Username string `json:"username,omitempty"`
+	Name     string  `json:"name"`
+	Username string  `json:"username,omitempty"`
+	PhotoUrl *string `json:"photoUrl,omitempty"`
 }
 
 type feedItemDTO struct {
@@ -144,7 +145,7 @@ func commentTree(rows []store.ListCommentsByArticleRow) []commentDTO {
 	for _, row := range rows {
 		node := commentDTO{
 			ID:     row.ID,
-			Author: authorDTO{Name: row.AuthorName, Username: str(row.AuthorUsername)},
+			Author: authorDTO{Name: row.AuthorName, Username: str(row.AuthorUsername), PhotoUrl: row.AuthorPhoto},
 			Text:   row.Body,
 			At:     row.CreatedAt.Time.UTC(),
 		}

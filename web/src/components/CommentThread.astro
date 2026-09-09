@@ -30,7 +30,21 @@ const isReplying = replyTo === comment.id;
     <time datetime={comment.at}>{time(comment.at)}</time>
   </div>
   <div class="content">
-    <p class="who">{comment.author.name}</p>
+    <p class="who">
+      {
+        comment.author.photoUrl && (
+          <img
+            class="avatar"
+            src={comment.author.photoUrl}
+            alt=""
+            width="20"
+            height="20"
+            loading="lazy"
+          />
+        )
+      }
+      <span>{comment.author.name}</span>
+    </p>
     <p class="text">{comment.text}</p>
 
     {
@@ -106,9 +120,19 @@ const isReplying = replyTo === comment.id;
   }
 
   .who {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--muted);
+  }
+
+  .avatar {
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 50%;
+    object-fit: cover;
   }
 
   .text {

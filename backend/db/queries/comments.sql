@@ -9,7 +9,8 @@ select
     c.body,
     c.created_at,
     u.display_name as author_name,
-    u.username     as author_username
+    u.username     as author_username,
+    u.photo_url    as author_photo
 from comments c
 join users u on u.id = c.user_id
 where c.article_id = sqlc.arg('article_id')

@@ -115,7 +115,8 @@ select
     c.body,
     c.created_at,
     u.display_name as author_name,
-    u.username     as author_username
+    u.username     as author_username,
+    u.photo_url    as author_photo
 from comments c
 join users u on u.id = c.user_id
 where c.article_id = $1
@@ -131,6 +132,7 @@ type ListCommentsByArticleRow struct {
 	CreatedAt      pgtype.Timestamptz
 	AuthorName     string
 	AuthorUsername *string
+	AuthorPhoto    *string
 }
 
 // Плоский список: дерево на два уровня собирается в Go, это дешевле,
@@ -152,6 +154,7 @@ func (q *Queries) ListCommentsByArticle(ctx context.Context, articleID int64) ([
 			&i.CreatedAt,
 			&i.AuthorName,
 			&i.AuthorUsername,
+			&i.AuthorPhoto,
 		); err != nil {
 			return nil, err
 		}
