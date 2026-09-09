@@ -26,24 +26,24 @@ const isReplying = replyTo === comment.id;
 ---
 
 <article class:list={['comment', { reply }]} id={`c${comment.id}`}>
-  <div class="stamp">
-    <time datetime={comment.at}>{time(comment.at)}</time>
+  <div class="side">
+    {
+      comment.author.photoUrl && (
+        <img
+          class="avatar"
+          src={comment.author.photoUrl}
+          alt=""
+          width="48"
+          height="48"
+          loading="lazy"
+        />
+      )
+    }
   </div>
   <div class="content">
     <p class="who">
-      {
-        comment.author.photoUrl && (
-          <img
-            class="avatar"
-            src={comment.author.photoUrl}
-            alt=""
-            width="20"
-            height="20"
-            loading="lazy"
-          />
-        )
-      }
       <span>{comment.author.name}</span>
+      <time datetime={comment.at}>{time(comment.at)}</time>
     </p>
     <p class="text">{comment.text}</p>
 
@@ -111,28 +111,37 @@ const isReplying = replyTo === comment.id;
     }
   }
 
-  .stamp {
-    font-size: 0.8125rem;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    color: var(--violet);
-    line-height: 1.7;
+  .side {
+    display: flex;
+    justify-content: flex-start;
+    align-items: flex-start;
   }
 
   .who {
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
+    align-items: baseline;
+    gap: 0.6rem;
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--muted);
   }
 
+  .who time {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--violet);
+  }
+
   .avatar {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 3rem;
+    height: 3rem;
     border-radius: 50%;
     object-fit: cover;
+  }
+
+  .reply .avatar {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .text {
