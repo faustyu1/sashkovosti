@@ -58,7 +58,10 @@ services:
     image: cloudflare/cloudflared:2026.8.3
     command: ["tunnel", "--config", "/etc/cloudflared/config.yml", "run"]
     volumes:
-      - ./backend/deploy/cloudflared:/etc/cloudflared:ro
+      # Двумя файлами, а не каталогом: внутрь каталога, смонтированного
+      # только на чтение, второй том уже не встанет — точку монтирования
+      # там создать негде.
+      - ./backend/deploy/cloudflared/config.yml:/etc/cloudflared/config.yml:ro
       # Ключ туннеля от `cloudflared tunnel create`. В репозитории его нет
       # и быть не должно.
       - ./cloudflared-credentials.json:/etc/cloudflared/credentials.json:ro
