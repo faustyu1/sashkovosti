@@ -5,7 +5,7 @@ backend/bin/
 web/dist/
 web/.astro/
 node_modules/
-media/
+/backend/media/
 
 # Ключ туннеля Cloudflare: пускает в издание, в репозитории ему не место.
 cloudflared-credentials.json
