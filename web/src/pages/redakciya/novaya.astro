@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleEditor from '../../components/ArticleEditor.astro';
+import { getRubrics, type Rubric } from '../../lib/api';
+
+const me = Astro.locals.me;
+if (!me?.isEditor) return Astro.rewrite('/404');
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+let rubrics: Rubric[] = [];
+try {
+  rubrics = await getRubrics();
+} catch {
+  rubrics = [];
+}
+
+const error = Astro.url.searchParams.get('oshibka') ?? undefined;
+---
+
+<Base title="Новая новость — Сашковости" description="Написать материал.">
+  <header class="head">
+    <h1>Новая новость</h1>
+  </header>
+  <ArticleEditor rubrics={rubrics} error={error} />
+</Base>
+
+<style>
+  .head {
+    padding-block: 1.5rem 1.75rem;
+  }
+
+  .head h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+</style>

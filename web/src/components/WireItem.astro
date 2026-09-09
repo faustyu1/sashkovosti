@@ -1,0 +1,197 @@
+---
+import type { FeedItem, Priority } from '../lib/api';
+import { comments as commentsLabel, time } from '../lib/format';
+
+interface Props {
+  item: FeedItem;
+  /** Порядковый номер в ленте — задаёт задержку появления. */
+  index?: number;
+  /**
+   * Не подавать крупнее указанного приоритета. Нужно там, где лента идёт
+   * подборкой под статьёй и не должна перебивать сам материал.
+   */
+  cap?: Priority;
+}
+
+const { item, index = 0, cap = 1 } = Astro.props;
+const priority = Math.max(item.priority, cap) as Priority;
+const count = item.commentCount;
+const isLead = priority <= 2;
+---
+
+<article class="item" data-priority={priority} style={`--i:${index}`}>
+  <div class="stamp">
+    <time datetime={item.publishedAt}>{time(item.publishedAt)}</time>
+  </div>
+
+  <div class="body">
+    {priority === 1 && <p class="flash">Молния</p>}
+
+    <h2 class:list={['headline', 'podacha', `podacha-${priority}`]}>
+      <a href={`/${item.slug}`}>{item.title}</a>
+      {!isLead && count > 0 && (
+        <span class="tally" role="img" aria-label={commentsLabel(count)}>
+          <span class="dot" aria-hidden="true"></span>{count}
+        </span>
+      )}
+    </h2>
+
+    {isLead && item.lead && <p class="lead">{item.lead}</p>}
+
+    {isLead && (
+      <p class="meta">
+        <a class="rubric" href={`/rubrika/${item.rubric.slug}`}>
+          {item.rubric.title}
+        </a>
+        {count > 0 && <a class="count" href={`/${item.slug}#obsuzhdenie`}>{commentsLabel(count)}</a>}
+      </p>
+    )}
+  </div>
+</article>
+
+<style>
+  .item {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.125rem 0;
+    padding-block: 0.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .item {
+      grid-template-columns: var(--gutter) 1fr;
+      gap: 0;
+    }
+  }
+
+  .stamp {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--violet);
+    line-height: 1.6;
+  }
+
+  /* У коротких сводок счётчик обсуждения выстраивается в колонку
+     по правому краю меры — получается второй жёлоб, как в ленте агентства. */
+  .item[data-priority='3'] .headline,
+  .item[data-priority='4'] .headline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.25rem;
+    text-wrap: pretty;
+  }
+
+  .headline a:hover,
+  .headline a:focus-visible {
+    text-decoration: underline;
+    text-decoration-thickness: from-font;
+    text-underline-offset: 0.12em;
+  }
+
+  .flash {
+    color: var(--flash);
+    font-weight: 900;
+    font-size: 0.875rem;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+
+  .lead {
+    color: var(--muted);
+    max-width: 46ch;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.75rem;
+    max-width: 46ch;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    margin-top: 0.85rem;
+  }
+
+  .rubric {
+    color: var(--violet);
+  }
+
+  .count {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meta a:hover,
+  .meta a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* Счётчик обсуждения у коротких сводок — прямо в строке заголовка. */
+  .tally {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    flex: none;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--violet);
+    vertical-align: 0.08em;
+  }
+
+  .dot {
+    width: 0.3em;
+    height: 0.3em;
+    border-radius: 50%;
+    background-color: currentColor;
+  }
+
+  /* ---- Шкала приоритета: размер подачи задаёт редакция, не вёрстка ---- */
+
+  .item[data-priority='1'] {
+    padding-block: 1.5rem 2.75rem;
+  }
+
+  .item[data-priority='1'] .lead {
+    font-size: 1.125rem;
+    line-height: 1.45;
+    margin-top: 1.1rem;
+    max-width: 42ch;
+  }
+
+  .item[data-priority='2'] {
+    padding-block: 1.25rem 1.75rem;
+  }
+
+  .item[data-priority='2'] .lead {
+    font-size: 1rem;
+    line-height: 1.5;
+    margin-top: 0.7rem;
+  }
+
+  .item[data-priority='3'] {
+    padding-block: 0.7rem;
+  }
+
+  .item[data-priority='4'] {
+    padding-block: 0.4rem;
+  }
+
+  /* Один срежиссированный момент: лента приходит сверху вниз. */
+  @media (prefers-reduced-motion: no-preference) {
+    .item {
+      animation: settle 240ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+      animation-delay: calc(min(var(--i), 14) * 40ms);
+    }
+  }
+
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+</style>

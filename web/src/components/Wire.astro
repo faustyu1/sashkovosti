@@ -1,0 +1,59 @@
+---
+import type { FeedItem } from '../lib/api';
+import WireItem from './WireItem.astro';
+import { groupByDay } from '../lib/format';
+
+interface Props {
+  items: FeedItem[];
+  /** Смещение нумерации: на второй странице лента не начинает счёт заново. */
+  offset?: number;
+}
+
+const { items, offset = 0 } = Astro.props;
+
+// Сквозная нумерация нужна для порядка появления: лента приходит сверху вниз,
+// не перезапускаясь на каждом дне.
+let n = offset;
+const days = groupByDay(items, (a) => a.publishedAt).map((day) => ({
+  ...day,
+  items: day.items.map((item) => ({ item, index: n++ })),
+}));
+---
+
+<div class="wire">
+  {
+    days.map((day, dayIndex) => (
+      <section aria-label={`Новости за ${day.label}`}>
+        {dayIndex > 0 && (
+          <h2 class="day">
+            <span>
+              {day.label}, {day.weekday}
+            </span>
+            <span class="line" aria-hidden="true" />
+          </h2>
+        )}
+        {day.items.map(({ item, index }) => (
+          <WireItem item={item} index={index} />
+        ))}
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .day {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-block: 3rem 1.25rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .day .line {
+    flex: 1;
+    height: 1px;
+    background-color: var(--rule);
+  }
+</style>

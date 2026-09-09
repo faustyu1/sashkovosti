@@ -1,0 +1,145 @@
+---
+import { PUBLIC_API, type Me } from '../lib/api';
+
+interface Props {
+  slug: string;
+  /** Куда вернуть браузер после отправки. */
+  back: string;
+  me: Me | null;
+  /** Комментарий, на который отвечают. Пусто — реплика в корень. */
+  parentId?: number;
+  /** Код ошибки из адреса: отправка без скрипта возвращается сюда. */
+  error?: string;
+}
+
+const { slug, back, me, parentId, error } = Astro.props;
+
+// Сообщения приходят кодом, а не текстом: так они не зависят ни от адреса,
+// ни от того, включён ли JavaScript.
+const messages: Record<string, string> = {
+  pusto: 'Комментарий пустой. Напишите что-нибудь.',
+  dlinno: 'Слишком длинно: не больше 4000 знаков.',
+  chasto: 'Слишком часто. Подождите минуту и отправьте снова.',
+  netu: 'Комментарий, на который вы отвечали, уже сняли.',
+  sboy: 'Не отправилось. Попробуйте ещё раз.',
+};
+const message = error ? (messages[error] ?? messages.sboy) : null;
+---
+
+{
+  me ? (
+    <form
+      class:list={['reply', { nested: parentId }]}
+      method="post"
+      action={`${PUBLIC_API}/api/v1/articles/${slug}/comments`}
+    >
+      <input type="hidden" name="next" value={back} />
+      {parentId && <input type="hidden" name="parentId" value={parentId} />}
+
+      {message && (
+        <p class="oops" role="alert">
+          {message}
+        </p>
+      )}
+
+      <label class="field">
+        <span>{parentId ? 'Ваш ответ' : 'Ваш комментарий'}</span>
+        <textarea
+          name="text"
+          rows={parentId ? 2 : 3}
+          maxlength="4000"
+          required
+          placeholder="Что известно вам"
+        />
+      </label>
+
+      <div class="row">
+        <button type="submit">{parentId ? 'Ответить' : 'Отправить'}</button>
+        {parentId && (
+          <a class="cancel" href={`${back.split('?')[0]}#obsuzhdenie`}>
+            Не отвечать
+          </a>
+        )}
+      </div>
+    </form>
+  ) : (
+    <p class="guest">Войдите через Telegram, чтобы участвовать в обсуждении.</p>
+  )
+}
+
+<style>
+  .reply {
+    margin-top: 2rem;
+    max-width: 40rem;
+  }
+
+  .nested {
+    margin-top: 0.75rem;
+    margin-bottom: 1.25rem;
+    max-width: 34rem;
+  }
+
+  .field span {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .field textarea {
+    width: 100%;
+    padding: 0.7rem 0.8rem;
+    background-color: var(--paper-sunk);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+    resize: vertical;
+  }
+
+  .field textarea::placeholder {
+    color: var(--muted);
+  }
+
+  .row {
+    display: flex;
+    align-items: baseline;
+    gap: 1.25rem;
+    margin-top: 0.7rem;
+  }
+
+  .row button {
+    font-weight: 600;
+    color: var(--violet);
+    cursor: pointer;
+  }
+
+  .row button:hover,
+  .cancel:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .cancel {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .oops {
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.7rem;
+    background-color: var(--flash);
+    color: var(--paper);
+    font-size: 0.875rem;
+    font-weight: 500;
+    max-width: 44ch;
+  }
+
+  .guest {
+    margin-top: 2rem;
+    font-size: 0.9375rem;
+    color: var(--muted);
+    max-width: 40ch;
+  }
+</style>

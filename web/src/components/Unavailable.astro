@@ -1,0 +1,42 @@
+---
+import type { ApiError } from '../lib/api';
+
+interface Props {
+  error: ApiError;
+}
+
+const { error } = Astro.props;
+
+// Читателю — что делать. Причина уходит в лог сервера, а не на экран.
+console.error('[сашковости] бэкенд не ответил:', error.status, error.message);
+---
+
+<section class="stop">
+  <h1>Лента не загрузилась</h1>
+  <p>Бэкенд издания не ответил. Обновите страницу — обычно это проходит за минуту.</p>
+  <p class="tech">Код {error.status === 0 ? 'нет соединения' : error.status}</p>
+</section>
+
+<style>
+  .stop {
+    padding-block: 4rem 6rem;
+    max-width: 44ch;
+  }
+
+  .stop h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .stop p {
+    margin-top: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .tech {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+</style>

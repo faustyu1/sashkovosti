@@ -1,0 +1,147 @@
+---
+import type { Priority } from '../lib/api';
+
+interface Props {
+  value: Priority;
+  title: string;
+}
+
+const { value, title } = Astro.props;
+
+// Подписи объясняют не число, а последствие: редактор выбирает не «2»,
+// а то, каким размером новость выйдет в ленту.
+const levels: { value: Priority; name: string; effect: string }[] = [
+  { value: 1, name: 'Молния', effect: 'во весь экран, красная плашка' },
+  { value: 2, name: 'Главное', effect: 'крупный заголовок и подзаголовок' },
+  { value: 3, name: 'Новость', effect: 'обычная строка ленты' },
+  { value: 4, name: 'Сашковости', effect: 'одна строка, мельче всех' },
+];
+---
+
+<fieldset class="picker">
+  <legend>Как подать</legend>
+
+  <div class="levels" role="radiogroup">
+    {
+      levels.map((level) => (
+        <label>
+          <input
+            type="radio"
+            name="priority"
+            value={level.value}
+            checked={level.value === value}
+          />
+          <span class="name">{level.name}</span>
+          <span class="effect">{level.effect}</span>
+        </label>
+      ))
+    }
+  </div>
+
+  <div class="preview" aria-live="polite">
+    <p class="caption">Так это встанет в ленту</p>
+    <div class="stage">
+      <p class="flash" hidden={value !== 1}>Молния</p>
+      <p class="podacha" data-preview data-level={value}>{title || 'Заголовок материала'}</p>
+    </div>
+  </div>
+</fieldset>
+
+<script>
+  // Превью — единственное место в редакции, где нужен скрипт. Без него
+  // форма работает целиком, просто картинка подачи не обновляется на лету.
+  const form = document.querySelector<HTMLFormElement>('form.editor');
+  const preview = document.querySelector<HTMLElement>('[data-preview]');
+  const flash = document.querySelector<HTMLElement>('.picker .flash');
+  if (form && preview) {
+    const title = form.querySelector<HTMLInputElement>('input[name="title"]');
+
+    const paint = () => {
+      const checked = form.querySelector<HTMLInputElement>('input[name="priority"]:checked');
+      const level = checked?.value ?? '3';
+      preview.className = `podacha podacha-${level}`;
+      preview.dataset.level = level;
+      preview.textContent = title?.value.trim() || 'Заголовок материала';
+      if (flash) flash.hidden = level !== '1';
+    };
+
+    form.addEventListener('input', paint);
+    paint();
+  }
+</script>
+
+<style>
+  .picker {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  legend {
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+  }
+
+  .picker {
+    margin-bottom: 2.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+  }
+
+  .levels label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    cursor: pointer;
+  }
+
+  .name {
+    font-weight: 600;
+  }
+
+  .effect {
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  .preview {
+    margin-top: 1.5rem;
+  }
+
+  .caption {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .stage {
+    margin-top: 0.85rem;
+    /* Место под самую крупную подачу: форма не должна прыгать,
+       когда редактор переключает уровень. */
+    min-height: 6rem;
+  }
+
+  @media (min-width: 48rem) {
+    .stage {
+      min-height: 11rem;
+    }
+  }
+
+  .flash {
+    color: var(--flash);
+    font-weight: 900;
+    font-size: 0.875rem;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+</style>

@@ -1,0 +1,263 @@
+---
+import Base from '../layouts/Base.astro';
+import ArticleBody from '../components/ArticleBody.astro';
+import CommentThread from '../components/CommentThread.astro';
+import CommentForm from '../components/CommentForm.astro';
+import WireItem from '../components/WireItem.astro';
+import Unavailable from '../components/Unavailable.astro';
+import { getArticle, getFeed, countComments, coverURL, ApiError, type Article, type FeedItem } from '../lib/api';
+import { comments as commentsLabel, day, time } from '../lib/format';
+
+const slug = Astro.params.slug!;
+
+let article: Article | null = null;
+let more: FeedItem[] = [];
+let failure: ApiError | null = null;
+
+try {
+  article = await getArticle(slug);
+} catch (error) {
+  if (error instanceof ApiError && error.isNotFound) {
+    return Astro.rewrite('/404');
+  }
+  failure = error instanceof ApiError ? error : new ApiError(0, String(error));
+  Astro.response.status = 503;
+}
+
+if (article) {
+  // Подборка внизу — приятное дополнение, а не содержание страницы.
+  // Если она не пришла, материал всё равно читается.
+  try {
+    const feed = await getFeed({ limit: 7 });
+    more = feed.items.filter((item) => item.slug !== article!.slug).slice(0, 6);
+  } catch {
+    more = [];
+  }
+
+  Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=600');
+}
+
+const count = article ? countComments(article) : 0;
+
+const me = Astro.locals.me;
+// Возврат после отправки формы: сохраняем адрес вместе с параметрами,
+// чтобы раскрытая форма ответа никуда не делась.
+const back = Astro.url.pathname + Astro.url.search;
+const replyToRaw = Astro.url.searchParams.get('otvet');
+const replyTo = replyToRaw ? Number(replyToRaw) : undefined;
+const commentError = Astro.url.searchParams.get('oshibka') ?? undefined;
+
+// Раскрытая форма ответа и сообщение об ошибке — состояние одного
+// читателя. Страницы вошедших закрывает от общего кеша middleware.
+if (article && (replyTo || commentError)) {
+  Astro.response.headers.set('Cache-Control', 'private, no-store');
+}
+---
+
+<Base
+  title={article ? `${article.title} — Сашковости` : 'Материал не загрузился — Сашковости'}
+  description={article ? (article.lead ?? article.body[0]) : 'Материал сейчас недоступен.'}
+  active={article?.rubric.slug}
+  type="article"
+  image={article?.imagePath ? coverURL(article.imagePath) : undefined}
+>
+  {failure && <Unavailable error={failure} />}
+
+  {article && (
+  <>
+  <article class="story" data-priority={article.priority}>
+    <a class="rubric" href={`/rubrika/${article.rubric.slug}`}>
+      {article.rubric.title}
+    </a>
+
+    {article.priority === 1 && <p class="flash">Молния</p>}
+
+    <h1>{article.title}</h1>
+
+    {article.lead && <p class="lead">{article.lead}</p>}
+
+    <p class="byline">
+      <span>{article.author.name}</span>
+      <time datetime={article.publishedAt}>
+        {day(article.publishedAt)}, {time(article.publishedAt)}
+      </time>
+    </p>
+
+    {article.imagePath && (
+      <figure class="cover">
+        <img src={coverURL(article.imagePath)} alt={article.imageAlt ?? ''} />
+        <figcaption>{article.imageAlt}</figcaption>
+      </figure>
+    )}
+
+    <ArticleBody article={article} />
+  </article>
+
+  <section class="discussion" id="obsuzhdenie">
+    <h2>Обсуждение</h2>
+    <p class="count">{count > 0 ? commentsLabel(count) : 'Пока никто не высказался'}</p>
+
+    {
+      count > 0 ? (
+        <div class="threads">
+          {article.comments.map((comment) => (
+            <CommentThread
+              comment={comment}
+              slug={article!.slug}
+              back={back}
+              me={me}
+              replyTo={replyTo}
+              error={commentError}
+            />
+          ))}
+        </div>
+      ) : (
+        <p class="empty">Напишите первым — остальные подтянутся.</p>
+      )
+    }
+
+    {
+      !replyTo && (
+        <CommentForm slug={article.slug} back={back} me={me} error={commentError} />
+      )
+    }
+  </section>
+
+  <section class="more" hidden={more.length === 0}>
+    <h2>Ещё в ленте</h2>
+    {more.map((item, i) => <WireItem item={item} index={i} cap={3} />)}
+  </section>
+  </>
+  )}
+</Base>
+
+<style>
+  .story {
+    padding-top: 1.5rem;
+  }
+
+  .rubric {
+    display: inline-block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--violet);
+  }
+
+  .rubric:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .flash {
+    margin-top: 1.25rem;
+    color: var(--flash);
+    font-weight: 900;
+    font-size: 0.875rem;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin-top: 0.75rem;
+    text-wrap: balance;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    max-width: 26ch;
+  }
+
+  .story[data-priority='1'] h1 {
+    margin-top: 0.5rem;
+    font-size: clamp(2.25rem, 10vw, 5rem);
+    font-weight: 900;
+    line-height: 0.94;
+    letter-spacing: -0.035em;
+    text-transform: uppercase;
+    max-width: 18ch;
+  }
+
+  .story[data-priority='2'] h1 {
+    font-size: clamp(2rem, 4.5vw, 3rem);
+    font-weight: 700;
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    max-width: 24ch;
+  }
+
+  .lead {
+    margin-top: 1rem;
+    font-size: 1.125rem;
+    line-height: 1.45;
+    color: var(--muted);
+    max-width: 44ch;
+  }
+
+  .byline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.25rem;
+    margin-block: 1.5rem 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .byline time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cover {
+    margin-bottom: 2rem;
+    max-width: var(--measure);
+  }
+
+  .cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .cover figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    max-width: 52ch;
+  }
+
+  .discussion {
+    margin-top: 4rem;
+  }
+
+  .discussion h2,
+  .more h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .discussion .count {
+    margin-top: 0.25rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .threads {
+    margin-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .empty {
+    margin-top: 1rem;
+    max-width: 40ch;
+  }
+
+  .more {
+    margin-top: 4.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+  }
+</style>

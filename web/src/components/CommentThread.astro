@@ -1,0 +1,156 @@
+---
+import type { Comment, Me } from '../lib/api';
+import { PUBLIC_API } from '../lib/api';
+import CommentForm from './CommentForm.astro';
+import { time } from '../lib/format';
+
+interface Props {
+  comment: Comment;
+  slug: string;
+  back: string;
+  me: Me | null;
+  /** На какой комментарий сейчас отвечают. */
+  replyTo?: number;
+  error?: string;
+  /** Ответ на комментарий — второй и последний уровень. */
+  reply?: boolean;
+}
+
+const { comment, slug, back, me, replyTo, error, reply = false } = Astro.props;
+
+// Форма ответа раскрывается прямо под нужной репликой — переходом по ссылке,
+// без скрипта. Адрес с ?otvet= можно скинуть другому, и он откроется так же.
+const path = back.split('?')[0];
+const replyHref = `${path}?otvet=${comment.id}#c${comment.id}`;
+const isReplying = replyTo === comment.id;
+---
+
+<article class:list={['comment', { reply }]} id={`c${comment.id}`}>
+  <div class="stamp">
+    <time datetime={comment.at}>{time(comment.at)}</time>
+  </div>
+  <div class="content">
+    <p class="who">{comment.author.name}</p>
+    <p class="text">{comment.text}</p>
+
+    {
+      me && (
+        <div class="tools">
+          {!isReplying && <a href={replyHref}>Ответить</a>}
+          {me.isEditor && (
+            <form method="post" action={`${PUBLIC_API}/api/v1/comments/${comment.id}/delete`}>
+              <input type="hidden" name="next" value={path} />
+              <button type="submit">Снять</button>
+            </form>
+          )}
+        </div>
+      )
+    }
+  </div>
+</article>
+
+{
+  comment.replies?.map((child) => (
+    <Astro.self
+      comment={child}
+      slug={slug}
+      back={back}
+      me={me}
+      replyTo={replyTo}
+      error={error}
+      reply={true}
+    />
+  ))
+}
+
+{
+  isReplying && (
+    <div class="form-slot">
+      <CommentForm slug={slug} back={back} me={me} parentId={comment.id} error={error} />
+    </div>
+  )
+}
+
+<style>
+  .comment {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding-block: 0.85rem;
+  }
+
+  @media (min-width: 48rem) {
+    .comment {
+      grid-template-columns: var(--gutter) 1fr;
+    }
+  }
+
+  .reply {
+    margin-left: 1.25rem;
+    border-left: 1px solid var(--rule);
+    padding-left: 1.25rem;
+  }
+
+  @media (min-width: 48rem) {
+    .reply {
+      margin-left: var(--gutter);
+      grid-template-columns: calc(var(--gutter) - 2.5rem) 1fr;
+    }
+  }
+
+  .stamp {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--violet);
+    line-height: 1.7;
+  }
+
+  .who {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .text {
+    margin-top: 0.15rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    max-width: 52ch;
+  }
+
+  .tools {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-top: 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .tools a {
+    color: var(--muted);
+  }
+
+  .tools button {
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .tools a:hover,
+  .tools button:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .form-slot {
+    margin-left: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .form-slot {
+      margin-left: var(--gutter);
+    }
+  }
+</style>

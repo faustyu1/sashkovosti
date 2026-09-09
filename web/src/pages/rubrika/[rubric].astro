@@ -1,0 +1,84 @@
+---
+import Base from '../../layouts/Base.astro';
+import Wire from '../../components/Wire.astro';
+import FeedPager from '../../components/FeedPager.astro';
+import Unavailable from '../../components/Unavailable.astro';
+import { getRubricFeed, getRubrics, getRubric, ApiError, type Feed, type Rubric } from '../../lib/api';
+
+const PAGE = 30;
+const slug = Astro.params.rubric!;
+const after = Astro.url.searchParams.get('after') ?? undefined;
+
+let rubric: Rubric | undefined;
+let feed: Feed | null = null;
+let failure: ApiError | null = null;
+
+try {
+  feed = await getRubricFeed(slug, { limit: PAGE, after });
+  rubric = getRubric(slug, await getRubrics());
+} catch (error) {
+  if (error instanceof ApiError && error.isNotFound) {
+    return Astro.rewrite('/404');
+  }
+  if (error instanceof ApiError && error.status === 400) {
+    return Astro.redirect(`/rubrika/${slug}`, 302);
+  }
+  failure = error instanceof ApiError ? error : new ApiError(0, String(error));
+  Astro.response.status = 503;
+}
+
+if (feed) {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+}
+
+const title = rubric?.title ?? 'Рубрика';
+---
+
+<Base title={`${title} — Сашковости`} description={rubric?.scope ?? title} active={slug}>
+  {
+    failure ? (
+      <Unavailable error={failure} />
+    ) : (
+      <>
+        <header class="head">
+          <h1>{title}</h1>
+          {rubric?.scope && <p>{rubric.scope}</p>}
+        </header>
+
+        {feed!.items.length > 0 ? (
+          <>
+            <Wire items={feed!.items} />
+            <FeedPager base={`/rubrika/${slug}`} next={feed!.next} showStart={Boolean(after)} />
+          </>
+        ) : (
+          <p class="empty">
+            В этой рубрике пока пусто. Как только что-нибудь случится, оно появится здесь.
+          </p>
+        )}
+      </>
+    )
+  }
+</Base>
+
+<style>
+  .head {
+    padding-block: 1.5rem 2rem;
+  }
+
+  .head h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .head p {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    max-width: 46ch;
+  }
+
+  .empty {
+    max-width: 44ch;
+    padding-block: 2rem;
+  }
+</style>

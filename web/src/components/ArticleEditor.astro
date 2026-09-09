@@ -1,0 +1,325 @@
+---
+import PriorityPicker from './PriorityPicker.astro';
+import { PUBLIC_API, coverURL, type AdminArticle, type Rubric } from '../lib/api';
+
+interface Props {
+  article?: AdminArticle;
+  rubrics: Rubric[];
+  /** Код ошибки из адреса: форма отправляется обычным POST. */
+  error?: string;
+  saved?: boolean;
+}
+
+const { article, rubrics, error, saved } = Astro.props;
+
+const action = article
+  ? `${PUBLIC_API}/api/v1/admin/articles/${article.id}`
+  : `${PUBLIC_API}/api/v1/admin/articles`;
+
+const messages: Record<string, string> = {
+  zagolovok: 'Без заголовка материал не сохранить.',
+  tekst: 'Материал пустой. Напишите хотя бы абзац.',
+  prioritet: 'Выберите, как подать материал.',
+  status: 'Непонятный статус материала.',
+  rubrika: 'Выберите рубрику.',
+  vremya: 'Для отложенной публикации нужно время выхода.',
+  adres: 'Не получилось составить адрес. Задайте его вручную.',
+  zanyat: 'Такой адрес уже занят. Задайте другой.',
+  velika: 'Обложка тяжелее 8 МБ. Сожмите её.',
+  nekartinka: 'Это не картинка. Нужен JPEG, PNG, WebP или GIF.',
+  podpis: 'У обложки должна быть подпись: её читают те, кто картинку не видит.',
+  forma: 'Форма не разобрана.',
+};
+const message = error ? (messages[error] ?? 'Не сохранилось. Попробуйте ещё раз.') : null;
+
+// datetime-local ждёт местное время без зоны. Издание живёт по Москве.
+function moscowInput(iso?: string) {
+  if (!iso) return '';
+  const at = new Date(iso);
+  const msk = new Date(at.getTime() + 3 * 3600 * 1000);
+  return msk.toISOString().slice(0, 16);
+}
+
+const body = article?.body.join('\n\n') ?? '';
+const status = article?.status ?? 'draft';
+---
+
+<form class="editor" method="post" action={action} enctype="multipart/form-data">
+  {message && <p class="oops" role="alert">{message}</p>}
+  {saved && !message && <p class="done" role="status">Сохранено.</p>}
+
+  <PriorityPicker value={article?.priority ?? 3} title={article?.title ?? ''} />
+
+  <div class="grid">
+    <div class="main">
+      <label class="field">
+        <span>Заголовок</span>
+        <input name="title" value={article?.title ?? ''} required autocomplete="off" />
+      </label>
+
+      <label class="field">
+        <span>Подзаголовок</span>
+        <input name="lead" value={article?.lead ?? ''} autocomplete="off" />
+        <small>Виден у молний и главного. У мелких новостей его не показывают.</small>
+      </label>
+
+      <label class="field">
+        <span>Текст</span>
+        <textarea name="body" rows="16" required>{body}</textarea>
+        <small>Абзацы разделяются пустой строкой.</small>
+      </label>
+
+      <label class="field">
+        <span>Город дейтлайна</span>
+        <input name="dateline" value={article?.dateline ?? 'Москва'} autocomplete="off" />
+        <small>Встанет в начало первого абзаца: «МОСКВА, 9 сентября.»</small>
+      </label>
+    </div>
+
+    <aside class="side">
+      <label class="field">
+        <span>Рубрика</span>
+        <select name="rubric">
+          {
+            rubrics.map((r) => (
+              <option value={r.slug} selected={r.slug === article?.rubric}>
+                {r.title}
+              </option>
+            ))
+          }
+        </select>
+      </label>
+
+      <fieldset class="field">
+        <legend>Что с ним делать</legend>
+        <label class="row">
+          <input type="radio" name="status" value="draft" checked={status === 'draft'} />
+          Черновик
+        </label>
+        <label class="row">
+          <input type="radio" name="status" value="published" checked={status === 'published'} />
+          Опубликовать
+        </label>
+        <label class="row">
+          <input type="radio" name="status" value="scheduled" checked={status === 'scheduled'} />
+          Отложить до времени
+        </label>
+      </fieldset>
+
+      <label class="field">
+        <span>Время выхода</span>
+        <input
+          type="datetime-local"
+          name="publishedAt"
+          value={moscowInput(article?.publishedAt)}
+        />
+        <small>По Москве. Пусто при публикации — выйдет сейчас.</small>
+      </label>
+
+      <label class="field">
+        <span>Адрес</span>
+        <input name="slug" value={article?.slug ?? ''} placeholder="из заголовка" autocomplete="off" />
+        <small>Пусто — соберётся из заголовка.</small>
+      </label>
+
+      <fieldset class="field">
+        <legend>Обложка</legend>
+        <small class="note">
+          В ленте её не будет — лента типографическая. Нужна для превью
+          в Telegram и ВК и для страницы материала.
+        </small>
+
+        {
+          article?.imagePath && (
+            <div class="cover">
+              <img src={coverURL(article.imagePath)} alt={article.imageAlt} />
+              <label class="row">
+                <input type="checkbox" name="removeImage" value="1" />
+                Убрать обложку
+              </label>
+            </div>
+          )
+        }
+
+        <input type="file" name="image" accept="image/*" />
+        <label class="field">
+          <span>Подпись к обложке</span>
+          <input name="imageAlt" value={article?.imageAlt ?? ''} autocomplete="off" />
+        </label>
+      </fieldset>
+    </aside>
+  </div>
+
+  <div class="actions">
+    <button type="submit">Сохранить</button>
+    {article && <a href={`/${article.slug}`}>Посмотреть на сайте</a>}
+    <a class="back" href="/redakciya">Ко всем материалам</a>
+  </div>
+</form>
+
+{
+  article && (
+    <form
+      class="danger"
+      method="post"
+      action={`${PUBLIC_API}/api/v1/admin/articles/${article.id}/delete`}
+    >
+      <button type="submit">Удалить материал</button>
+      <span>Насовсем, вместе с обсуждением.</span>
+    </form>
+  )
+}
+
+<style>
+  .grid {
+    display: grid;
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 60rem) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+      gap: 3rem;
+    }
+  }
+
+  .field {
+    display: block;
+    margin-bottom: 1.5rem;
+  }
+
+  .field > span,
+  .field legend {
+    display: block;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  fieldset.field {
+    border: 0;
+    padding: 0;
+  }
+
+  .field input[type='text'],
+  .field input:not([type]),
+  .field input[type='datetime-local'],
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    background-color: var(--paper-sunk);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+  }
+
+  .field textarea {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    line-height: 1.6;
+    resize: vertical;
+  }
+
+  .field small {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  .note {
+    margin-bottom: 0.6rem;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
+    cursor: pointer;
+  }
+
+  .cover {
+    margin-bottom: 0.75rem;
+  }
+
+  .cover img {
+    display: block;
+    width: 100%;
+    max-width: 16rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1.5rem;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .actions button {
+    color: var(--violet);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .actions a {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .actions button:hover,
+  .actions a:hover,
+  .danger button:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .danger {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    margin-top: 3rem;
+    font-size: 0.8125rem;
+  }
+
+  .danger button {
+    color: var(--flash);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .danger span {
+    color: var(--muted);
+  }
+
+  .oops,
+  .done {
+    margin-bottom: 1.5rem;
+    padding: 0.6rem 0.8rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    max-width: 46ch;
+  }
+
+  .oops {
+    background-color: var(--flash);
+    color: var(--paper);
+  }
+
+  .done {
+    border: 1px solid var(--rule);
+    color: var(--muted);
+  }
+</style>

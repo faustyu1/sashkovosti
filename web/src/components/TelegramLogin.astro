@@ -1,0 +1,97 @@
+---
+import { PUBLIC_API } from '../lib/api';
+
+/**
+ * Вход. В боевом режиме — виджет Telegram: он уводит браузер на
+ * /api/v1/auth/telegram, дописав подписанные данные, Go проверяет подпись
+ * ключом SHA-256 от токена бота и ставит HttpOnly-cookie.
+ *
+ * Домен, на который виджет вернёт человека, задаётся боту через @BotFather
+ * и должен совпадать с доменом сайта. Из-за этого локально виджет не
+ * работает — там вместо него вход для разработки.
+ */
+const bot = import.meta.env.PUBLIC_TELEGRAM_BOT;
+const devLogin = import.meta.env.PUBLIC_DEV_LOGIN === 'true';
+
+// Вернуться туда, откуда уходили, вместе с якорем обсуждения.
+const back = Astro.url.pathname + Astro.url.search;
+const authUrl = `${PUBLIC_API}/api/v1/auth/telegram?next=${encodeURIComponent(back)}`;
+---
+
+{
+  bot ? (
+    <script
+      is:inline
+      async
+      src="https://telegram.org/js/telegram-widget.js?22"
+      data-telegram-login={bot}
+      data-size="small"
+      data-userpic="false"
+      data-auth-url={authUrl}
+    />
+  ) : devLogin ? (
+    <form class="dev" method="post" action={`${PUBLIC_API}/api/v1/auth/dev`}>
+      <input type="hidden" name="next" value={back} />
+      <label class="sr-only" for="dev-username">Логин для входа без Telegram</label>
+      <input id="dev-username" name="username" value="sashka" size="12" autocomplete="off" />
+      <label class="editor">
+        <input type="checkbox" name="editor" value="1" />
+        редакция
+      </label>
+      <button type="submit">Войти</button>
+    </form>
+  ) : (
+    <p class="off">Вход появится вместе с ботом издания</p>
+  )
+}
+
+<style>
+  .dev {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .dev input[name='username'] {
+    padding: 0.15rem 0.35rem;
+    background-color: var(--paper-sunk);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.8125rem;
+  }
+
+  .editor {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  .dev button {
+    color: var(--violet);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .dev button:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .off {
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

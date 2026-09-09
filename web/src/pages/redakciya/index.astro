@@ -1,0 +1,183 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAdminArticles, ApiError, type AdminListItem } from '../../lib/api';
+import { day, time, comments as commentsLabel } from '../../lib/format';
+
+const me = Astro.locals.me;
+if (!me?.isEditor) return Astro.rewrite('/404');
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+let items: AdminListItem[] = [];
+let failure: ApiError | null = null;
+try {
+  items = (await getAdminArticles(Astro.request.headers.get('cookie'))).items;
+} catch (error) {
+  failure = error instanceof ApiError ? error : new ApiError(0, String(error));
+}
+
+const statuses: Record<string, string> = {
+  draft: 'черновик',
+  scheduled: 'отложено',
+  published: 'вышло',
+};
+
+const podacha: Record<number, string> = {
+  1: 'молния',
+  2: 'главное',
+  3: 'новость',
+  4: 'сводка',
+};
+
+const drafts = items.filter((i) => i.status !== 'published').length;
+---
+
+<Base title="Редакция — Сашковости" description="Список материалов издания.">
+  <header class="head">
+    <h1>Редакция</h1>
+    <p>
+      {items.length} материалов, из них {drafts} ещё не вышли.
+    </p>
+    <p class="new">
+      <a href="/redakciya/novaya">Написать новость</a>
+      <a href="/redakciya/rubriki">Рубрики</a>
+    </p>
+  </header>
+
+  {
+    failure ? (
+      <p class="oops">Список не загрузился. Обновите страницу.</p>
+    ) : items.length === 0 ? (
+      <p class="empty">Пока ничего не написано. Начните с первой новости.</p>
+    ) : (
+      <ol class="list">
+        {items.map((item) => (
+          <li class="row" data-status={item.status}>
+            <span class="when">
+              {item.publishedAt ? (
+                <>
+                  {day(item.publishedAt)}
+                  <span class="clock">{time(item.publishedAt)}</span>
+                </>
+              ) : (
+                '—'
+              )}
+            </span>
+
+            <span class="what">
+              <a href={`/redakciya/${item.id}`}>{item.title}</a>
+              <span class="marks">
+                <span class="status">{statuses[item.status]}</span>
+                <span class="podacha">{podacha[item.priority]}</span>
+                <span class="rubric">{item.rubric.title}</span>
+                {item.commentCount > 0 && (
+                  <span class="talk">{commentsLabel(item.commentCount)}</span>
+                )}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+</Base>
+
+<style>
+  .head {
+    padding-block: 1.5rem 2rem;
+  }
+
+  .head h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .head p {
+    margin-top: 0.4rem;
+    color: var(--muted);
+  }
+
+  .new {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.5rem;
+    margin-top: 1rem;
+  }
+
+  .new a {
+    color: var(--violet);
+    font-weight: 700;
+  }
+
+  .new a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .list {
+    list-style: none;
+    border-top: 1px solid var(--rule);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    padding-block: 0.85rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  @media (min-width: 48rem) {
+    .row {
+      grid-template-columns: 11rem 1fr;
+      gap: 0 1rem;
+      align-items: baseline;
+    }
+  }
+
+  .when {
+    display: flex;
+    gap: 0.6rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .clock {
+    color: var(--violet);
+  }
+
+  .what a {
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .what a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-top: 0.2rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  /* Статус — единственное, что здесь красится: по нему глаз и ищет. */
+  .row[data-status='draft'] .status,
+  .row[data-status='scheduled'] .status {
+    color: var(--flash);
+    font-weight: 600;
+  }
+
+  .empty,
+  .oops {
+    max-width: 44ch;
+    padding-block: 2rem;
+  }
+</style>

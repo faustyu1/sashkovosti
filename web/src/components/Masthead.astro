@@ -1,0 +1,245 @@
+---
+import { getRubrics, PUBLIC_API, type Rubric } from '../lib/api';
+import TelegramLogin from './TelegramLogin.astro';
+
+interface Props {
+  /** Слаг активной рубрики, если открыта лента рубрики. */
+  active?: string;
+}
+
+const { active } = Astro.props;
+
+// Шапка не должна ронять страницу: если бэкенд молчит, читатель всё равно
+// видит материал, просто без навигации по рубрикам.
+let rubrics: Rubric[] = [];
+try {
+  rubrics = await getRubrics();
+} catch {
+  rubrics = [];
+}
+
+const me = Astro.locals.me;
+const back = Astro.url.pathname + Astro.url.search;
+
+const now = new Date();
+const stamp = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+}).format(now);
+const clock = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow',
+  hour: '2-digit',
+  minute: '2-digit',
+}).format(now);
+---
+
+<header class="masthead">
+  <div class="top">
+    <a class="nameplate" href="/">Сашковости</a>
+
+    <p class="stamp">
+      <span>{stamp}</span>
+      <time id="clock" datetime={now.toISOString()}>{clock}</time>
+    </p>
+
+    <div class="actions">
+      <button id="theme" type="button" aria-pressed="false">Тёмная тема</button>
+
+      {
+        me ? (
+          <form class="who" method="post" action={`${PUBLIC_API}/api/v1/auth/logout`}>
+            <input type="hidden" name="next" value={back} />
+            {me.isEditor && <a href="/redakciya">Редакция</a>}
+            <span>{me.name}</span>
+            <button type="submit">Выйти</button>
+          </form>
+        ) : (
+          <TelegramLogin />
+        )
+      }
+    </div>
+  </div>
+
+  <nav class="nav" aria-label="Рубрики">
+    <a href="/" aria-current={active ? undefined : 'page'}>Всё подряд</a>
+    {
+      rubrics.map((r) => (
+        <a
+          href={`/rubrika/${r.slug}`}
+          aria-current={active === r.slug ? 'page' : undefined}
+        >
+          {r.title}
+        </a>
+      ))
+    }
+  </nav>
+</header>
+
+<script>
+  const clock = document.getElementById('clock');
+  const fmt = new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Moscow',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const tick = () => {
+    const now = new Date();
+    if (clock) {
+      clock.textContent = fmt.format(now);
+      clock.setAttribute('datetime', now.toISOString());
+    }
+  };
+  tick();
+  setInterval(tick, 10_000);
+
+  const root = document.documentElement;
+  const toggle = document.getElementById('theme');
+  const isDark = () =>
+    root.dataset.theme === 'dark' ||
+    (!root.dataset.theme &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const label = () => {
+    if (!toggle) return;
+    const dark = isDark();
+    toggle.textContent = dark ? 'Светлая тема' : 'Тёмная тема';
+    toggle.setAttribute('aria-pressed', String(dark));
+  };
+
+  label();
+  toggle?.addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    root.dataset.theme = next;
+    localStorage.setItem('theme', next);
+    label();
+  });
+</script>
+
+<style>
+  .masthead {
+    border-bottom: 1px solid var(--rule);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding-top: 1.5rem;
+  }
+
+  .nameplate {
+    font-size: 1.5rem;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    text-transform: uppercase;
+  }
+
+  .stamp {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stamp time {
+    color: var(--violet);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .actions button {
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .actions button:hover {
+    color: var(--ink);
+  }
+
+  .who {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+
+  .who span {
+    color: var(--muted);
+  }
+
+  .who a {
+    color: var(--violet);
+    font-weight: 600;
+  }
+
+  .who a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .who button {
+    color: var(--violet);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .who button:hover {
+    color: var(--violet);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 1.25rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .nav a {
+    color: var(--muted);
+    padding-block: 0.15rem;
+  }
+
+  .nav a:hover {
+    color: var(--ink);
+  }
+
+  .nav a[aria-current='page'] {
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--violet);
+  }
+
+  @media (max-width: 40rem) {
+    .nav {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-inline: calc(var(--pad) * -1);
+      padding-inline: var(--pad);
+    }
+
+    .nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .nav a {
+      white-space: nowrap;
+    }
+  }
+</style>

@@ -1,0 +1,118 @@
+# Всё издание одной командой:
+#
+#   docker compose up --build -d      поднять
+#   docker compose --profile seed run --rm seed    залить демо-редакцию
+#   docker compose logs -f api        смотреть, что происходит
+#   docker compose down               остановить
+#
+# Второе издание, когда дойдут руки, — это второй такой файл со своими
+# именами, портами и томом базы. Общий только код.
+
+name: sashkovosti
+
+x-site: &site
+  SITE_NAME: "Сашковости"
+  SITE_URL: "http://localhost:4321"
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: news
+      POSTGRES_PASSWORD: news
+      POSTGRES_DB: sashkovosti
+      POSTGRES_INITDB_ARGS: "--locale=ru_RU.UTF-8 --encoding=UTF8"
+      LANG: ru_RU.UTF-8
+    ports:
+      # Только петля: заглянуть psql-ом с самой машины. Наружу база
+      # не смотрит никогда. Порт нестандартный, чтобы не спорить с чужим
+      # постгресом на 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U news -d sashkovosti"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Разовый прогон миграций перед стартом бэкенда. Отработал — вышел.
+  migrate:
+    image: migrate/migrate:v4.18.1
+    volumes:
+      - ./backend/db/migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://news:news@db:5432/sashkovosti?sslmode=disable"
+      - "up"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  api:
+    build: ./backend
+    environment:
+      <<: *site
+      DATABASE_URL: "postgres://news:news@db:5432/sashkovosti?sslmode=disable"
+      HTTP_ADDR: ":8080"
+      CORS_ORIGINS: "http://localhost:4321"
+      COMMENTS_PER_MINUTE: "5"
+      SESSION_TTL: "720h"
+      MEDIA_DIR: "/media"
+      # Токен бота из @BotFather. Пусто — вход через Telegram отключён.
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      # Вход без проверки. Процесс откажется стартовать, если это включено
+      # при https в SITE_URL.
+      DEV_LOGIN: "${DEV_LOGIN:-true}"
+    volumes:
+      - media:/media
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Браузер ходит в API напрямую: формы входа, комментариев и редакции
+        # отправляются со страницы. На сервере за общим доменом здесь пусто.
+        PUBLIC_API_ORIGIN: "${PUBLIC_API_ORIGIN-http://localhost:8080}"
+        PUBLIC_TELEGRAM_BOT: "${PUBLIC_TELEGRAM_BOT:-}"
+        PUBLIC_DEV_LOGIN: "${PUBLIC_DEV_LOGIN:-true}"
+    environment:
+      <<: *site
+      # Между собой контейнеры общаются по именам, а не через localhost.
+      API_URL: "http://api:8080"
+      HOST: "0.0.0.0"
+      PORT: "4321"
+    ports:
+      - "127.0.0.1:4321:4321"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Демо-редакция: 18 материалов, 5 рубрик, обсуждения.
+  # Обнуляет содержимое базы, поэтому запускается только вручную.
+  seed:
+    profiles: ["seed"]
+    image: postgres:17-alpine
+    volumes:
+      - ./backend/db/seed:/seed:ro
+    environment:
+      PGPASSWORD: news
+    entrypoint:
+      ["psql", "-h", "db", "-U", "news", "-d", "sashkovosti",
+       "-v", "ON_ERROR_STOP=1", "-q", "-f", "/seed/seed.sql"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  media:

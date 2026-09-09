@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import Wire from '../components/Wire.astro';
+import { getFeed, type FeedItem } from '../lib/api';
+
+Astro.response.status = 404;
+
+// Пустая страница — приглашение к действию: показываем, что читать вместо.
+let latest: FeedItem[] = [];
+try {
+  latest = (await getFeed({ limit: 5 })).items;
+} catch {
+  latest = [];
+}
+---
+
+<Base title="Страница не найдена — Сашковости" description="Такой страницы в издании нет.">
+  <div class="head">
+    <h1>Такой страницы нет</h1>
+    <p>
+      Материал могли снять, а ссылка могла прийти с опечаткой.
+      {latest.length > 0 ? 'Вот что вышло за последнее время.' : 'Загляните в ленту.'}
+    </p>
+  </div>
+  {latest.length > 0 && <Wire items={latest} />}
+</Base>
+
+<style>
+  .head {
+    padding-block: 2rem 2.5rem;
+  }
+
+  .head h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .head p {
+    margin-top: 0.5rem;
+    color: var(--muted);
+    max-width: 46ch;
+  }
+</style>

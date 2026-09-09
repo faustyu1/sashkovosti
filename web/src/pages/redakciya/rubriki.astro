@@ -1,0 +1,298 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getAdminRubrics, PUBLIC_API, ApiError, type AdminRubric } from '../../lib/api';
+
+const me = Astro.locals.me;
+if (!me?.isEditor) return Astro.rewrite('/404');
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+let items: AdminRubric[] = [];
+let failure: ApiError | null = null;
+try {
+  items = (await getAdminRubrics(Astro.request.headers.get('cookie'))).items;
+} catch (error) {
+  failure = error instanceof ApiError ? error : new ApiError(0, String(error));
+}
+
+const messages: Record<string, string> = {
+  nazvanie: 'У рубрики должно быть название.',
+  adres: 'Не получилось составить адрес рубрики. Задайте его вручную.',
+  poryadok: 'Порядок — целое число.',
+  zanyat: 'Такой адрес уже занят другой рубрикой.',
+  nepusta: 'В рубрике есть материалы. Перенесите их в другую рубрику, потом удаляйте.',
+  forma: 'Форма не разобрана.',
+};
+const code = Astro.url.searchParams.get('oshibka');
+const message = code ? (messages[code] ?? 'Не сохранилось. Попробуйте ещё раз.') : null;
+const saved = Astro.url.searchParams.has('sohraneno');
+
+const rubricsAction = `${PUBLIC_API}/api/v1/admin/rubrics`;
+
+function articlesLabel(n: number) {
+  const ten = n % 10;
+  const hundred = n % 100;
+  if (ten === 1 && hundred !== 11) return `${n} материал`;
+  if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return `${n} материала`;
+  return `${n} материалов`;
+}
+---
+
+<Base title="Рубрики — Сашковости" description="Разделы издания.">
+  <header class="head">
+    <h1>Рубрики</h1>
+    <p>Из них собирается навигация в шапке. Порядок задаёт число слева.</p>
+    <p class="back"><a href="/redakciya">Ко всем материалам</a></p>
+  </header>
+
+  {message && <p class="oops" role="alert">{message}</p>}
+  {saved && !message && <p class="done" role="status">Сохранено.</p>}
+
+  {
+    failure ? (
+      <p class="oops">Список не загрузился. Обновите страницу.</p>
+    ) : (
+      <ol class="list">
+        <li class="cols" aria-hidden="true">
+          <span>Порядок</span>
+          <span>Название</span>
+          <span>Адрес</span>
+          <span>О чём рубрика</span>
+        </li>
+        {items.map((rubric) => (
+          <li class="row">
+            <form class="edit" method="post" action={`${rubricsAction}/${rubric.id}`}>
+              <label class="cell order">
+                <span>Порядок</span>
+                <input name="position" type="number" value={rubric.position} />
+              </label>
+              <label class="cell name">
+                <span>Название</span>
+                <input name="title" value={rubric.title} required autocomplete="off" />
+              </label>
+              <label class="cell addr">
+                <span>Адрес</span>
+                <input name="slug" value={rubric.slug} autocomplete="off" />
+              </label>
+              <label class="cell scope">
+                <span>О чём рубрика</span>
+                <input name="scope" value={rubric.scope ?? ''} autocomplete="off" />
+              </label>
+              <button type="submit">Сохранить</button>
+            </form>
+
+            <div class="foot">
+              <a href={`/rubrika/${rubric.slug}`}>{articlesLabel(rubric.articleCount)}</a>
+              {rubric.articleCount === 0 ? (
+                <form method="post" action={`${rubricsAction}/${rubric.id}/delete`}>
+                  <button class="drop" type="submit">Удалить</button>
+                </form>
+              ) : (
+                <span class="held">Пока есть материалы, рубрику не удалить.</span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    )
+  }
+
+  <section class="add">
+    <h2>Новая рубрика</h2>
+    <form class="edit" method="post" action={rubricsAction}>
+      <label class="cell order">
+        <span>Порядок</span>
+        <input name="position" type="number" value={items.length + 1} />
+      </label>
+      <label class="cell name">
+        <span>Название</span>
+        <input name="title" required autocomplete="off" />
+      </label>
+      <label class="cell addr">
+        <span>Адрес</span>
+        <input name="slug" placeholder="из названия" autocomplete="off" />
+      </label>
+      <label class="cell scope">
+        <span>О чём рубрика</span>
+        <input name="scope" autocomplete="off" />
+      </label>
+      <button type="submit">Завести</button>
+    </form>
+  </section>
+</Base>
+
+<style>
+  .head {
+    padding-block: 1.5rem 1.75rem;
+  }
+
+  .head h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .head p {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    max-width: var(--summary);
+  }
+
+  .back a,
+  .foot a {
+    color: var(--violet);
+    font-weight: 600;
+  }
+
+  .back a:hover,
+  .foot a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .list {
+    list-style: none;
+    border-top: 1px solid var(--rule);
+  }
+
+  .row {
+    padding-block: 1.1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .edit {
+    display: grid;
+    gap: 0.75rem 1rem;
+    align-items: end;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 60rem) {
+    .edit {
+      grid-template-columns: 5rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 9.5rem;
+    }
+  }
+
+  .cell > span,
+  .cols span {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.3rem;
+  }
+
+  /* Шапка колонок и подписи полей — одно и то же, поэтому на широком
+     экране подписи в строках прячутся, а название колонки остаётся сверху. */
+  .cols {
+    display: none;
+  }
+
+  @media (min-width: 60rem) {
+    .cols {
+      display: grid;
+      gap: 0 1rem;
+      grid-template-columns: 5rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr) 9.5rem;
+      padding-block: 0.75rem 0;
+    }
+
+    .cols span {
+      margin-bottom: 0;
+    }
+
+    .list .cell > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  .cell input {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--rule);
+  }
+
+  .cell input:focus-visible {
+    outline: 2px solid var(--violet);
+    outline-offset: 1px;
+  }
+
+  .order input {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    width: 100%;
+    padding: 0.5rem 1rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--paper);
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--violet);
+    border-color: var(--violet);
+  }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1.25rem;
+    margin-top: 0.6rem;
+    font-size: 0.8125rem;
+    color: var(--muted);
+  }
+
+  .drop {
+    width: auto;
+    padding: 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--flash);
+    background: none;
+    border: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .drop:hover {
+    background: none;
+    color: var(--flash);
+  }
+
+  .add {
+    padding-block: 2rem 3rem;
+  }
+
+  .add h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+
+  .oops,
+  .done {
+    max-width: var(--summary);
+    margin-bottom: 1.25rem;
+    font-weight: 600;
+  }
+
+  .oops {
+    color: var(--flash);
+  }
+
+  .done {
+    color: var(--violet);
+  }
+</style>

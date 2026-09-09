@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import Wire from '../components/Wire.astro';
+import FeedPager from '../components/FeedPager.astro';
+import Unavailable from '../components/Unavailable.astro';
+import { getFeed, ApiError, type Feed } from '../lib/api';
+
+const PAGE = 30;
+const after = Astro.url.searchParams.get('after') ?? undefined;
+
+let feed: Feed | null = null;
+let failure: ApiError | null = null;
+
+try {
+  feed = await getFeed({ limit: PAGE, after });
+} catch (error) {
+  if (error instanceof ApiError && error.status === 400) {
+    // Курсор протух или его подправили руками — возвращаем к началу ленты.
+    return Astro.redirect('/', 302);
+  }
+  failure = error instanceof ApiError ? error : new ApiError(0, String(error));
+  Astro.response.status = 503;
+}
+
+// Лента меняется часто, но не ежесекундно: полминуты кеша снимают
+// с бэкенда всплески и не мешают молнии дойти вовремя.
+if (feed) {
+  Astro.response.headers.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+}
+---
+
+<Base
+  title="Сашковости — что случилось"
+  description="Лента издания: происшествия, экономика и внутренняя политика одной квартиры. Размер заголовка соответствует важности события."
+>
+  {
+    failure ? (
+      <Unavailable error={failure} />
+    ) : (
+      <>
+        <Wire items={feed!.items} />
+        <FeedPager base="/" next={feed!.next} showStart={Boolean(after)} />
+      </>
+    )
+  }
+</Base>

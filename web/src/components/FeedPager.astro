@@ -1,0 +1,53 @@
+---
+interface Props {
+  /** Путь ленты без параметров: «/» или «/rubrika/ekonomika». */
+  base: string;
+  /** Курсор следующей страницы. Пусто — лента кончилась. */
+  next?: string;
+  /** Показывать возврат к началу: значит, читатель уже листает. */
+  showStart?: boolean;
+}
+
+const { base, next, showStart = false } = Astro.props;
+const hasSomething = Boolean(next) || showStart;
+---
+
+{
+  hasSomething && (
+    <nav class="pager" aria-label="Навигация по ленте">
+      {showStart && <a href={base}>В начало ленты</a>}
+      {next && (
+        <a class="more" href={`${base}?after=${encodeURIComponent(next)}`}>
+          Показать, что было раньше
+        </a>
+      )}
+    </nav>
+  )
+}
+
+<style>
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    margin-top: 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .pager a {
+    color: var(--muted);
+  }
+
+  .pager .more {
+    color: var(--violet);
+  }
+
+  .pager a:hover,
+  .pager a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+</style>

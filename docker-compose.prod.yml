@@ -1,0 +1,58 @@
+# Боевая надстройка над docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# Что меняется против разработки: домен вместо localhost, вход без проверки
+# выключен, живой бот Telegram и туннель Cloudflare как единственная дорога
+# снаружи. Порты сервисов остаются на петле — наружу их публиковать нельзя.
+#
+# SITE_HOST задаётся в punycode. Домен кириллический, но в заголовках его
+# так и не бывает: браузер шлёт Origin в punycode, и с кириллицей проверка
+# CORS не сойдётся. Читатель всё равно видит в адресной строке кириллицу.
+
+x-site-prod: &site-prod
+  SITE_NAME: "Сашковости"
+  SITE_URL: "https://${SITE_HOST:?домен в punycode, например SITE_HOST=xn--80aa3c3a.xn--b1amnebsh.xn--d1acj3b}"
+
+services:
+  api:
+    environment:
+      <<: *site-prod
+      CORS_ORIGINS: "https://${SITE_HOST}"
+      # Токен бота из @BotFather. Пусто — вход выключен: издание читается,
+      # но войти и прокомментировать нельзя, а в шапке вместо кнопки стоит
+      # «Вход появится вместе с ботом издания». Так можно выйти в сеть до
+      # того, как заведён бот.
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      # Вход без проверки в бою запрещён. Процесс и сам откажется стартовать
+      # с ним при https, но лучше не доводить.
+      DEV_LOGIN: "false"
+
+  web:
+    build:
+      args:
+        # Пусто: сайт и API на одном домене, браузеру хватает пути /api/...
+        # Это же условие держит cookie сессии — на разных доменах она
+        # становится сторонней, и вход молча перестаёт работать.
+        PUBLIC_API_ORIGIN: ""
+        # Имя бота без собаки. Пусто — виджет входа не рисуется.
+        # Появился бот — пересобрать сайт: значение вшивается на сборке.
+        PUBLIC_TELEGRAM_BOT: "${PUBLIC_TELEGRAM_BOT:-}"
+        PUBLIC_DEV_LOGIN: "false"
+    environment:
+      <<: *site-prod
+
+  # Единственная дорога снаружи. Соединение исходящее, входящих портов
+  # у сервера нет вообще.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.8.3
+    command: ["tunnel", "--config", "/etc/cloudflared/config.yml", "run"]
+    volumes:
+      - ./backend/deploy/cloudflared:/etc/cloudflared:ro
+      # Ключ туннеля от `cloudflared tunnel create`. В репозитории его нет
+      # и быть не должно.
+      - ./cloudflared-credentials.json:/etc/cloudflared/credentials.json:ro
+    depends_on:
+      - api
+      - web
+    restart: unless-stopped

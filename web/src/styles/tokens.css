@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "@fontsource-variable/golos-text";
+@import "@fontsource-variable/literata";
+
+/* ---------------------------------------------------------------
+   Палитра: телеграфная лента и ротаторная копирка.
+   Фиолетово-чёрная краска на сероватой бумаге.
+   --------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+
+  --paper: #dddad1;
+  --paper-sunk: #d5d1c7;
+  --ink: #241833;
+  --violet: #4b2e83;
+  --flash: #b3141b;
+  --muted: #5f566b;
+  --rule: #b3ada1;
+
+  --gutter: 5.5rem;
+  --measure: 66ch;
+  /* Общая мера коротких сводок: счётчики обсуждения выстраиваются в колонку
+     только если она задана в rem, а не в ch — ch зависит от кегля. */
+  --summary: 34rem;
+  --pad: 1.25rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #17111f;
+  --paper-sunk: #1e1728;
+  --ink: #e4e0ea;
+  --violet: #b49bee;
+  --flash: #ff6b6b;
+  --muted: #9a90aa;
+  --rule: #443a52;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --paper: #17111f;
+    --paper-sunk: #1e1728;
+    --ink: #e4e0ea;
+    --violet: #b49bee;
+    --flash: #ff6b6b;
+    --muted: #9a90aa;
+    --rule: #443a52;
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --pad: 2.5rem;
+  }
+}
+
+@theme inline {
+  --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Literata Variable", Georgia, "Times New Roman", serif;
+
+  --color-paper: var(--paper);
+  --color-paper-sunk: var(--paper-sunk);
+  --color-ink: var(--ink);
+  --color-violet: var(--violet);
+  --color-flash: var(--flash);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+}
+
+/* ---------------------------------------------------------------
+   Шкала подачи. Один источник правды: по этим же классам лента рисует
+   заголовки, а редакция показывает превью. Иначе превью врало бы.
+   --------------------------------------------------------------- */
+
+.podacha {
+  text-wrap: balance;
+}
+
+.podacha-1 {
+  font-size: clamp(2.25rem, 10vw, 5rem);
+  font-weight: 900;
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  max-width: 18ch;
+}
+
+.podacha-2 {
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+  max-width: 22ch;
+}
+
+.podacha-3 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  max-width: var(--summary);
+}
+
+.podacha-4 {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.4;
+  max-width: var(--summary);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-synthesis-weight: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background-color: var(--violet);
+    color: var(--paper);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--violet);
+    outline-offset: 3px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

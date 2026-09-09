@@ -1,0 +1,101 @@
+---
+import '../styles/tokens.css';
+import Masthead from '../components/Masthead.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Слаг активной рубрики для подсветки в навигации. */
+  active?: string;
+  /** Тип страницы для Open Graph: лента или статья. */
+  type?: 'website' | 'article';
+  /** Обложка для превью при репосте. */
+  image?: string;
+}
+
+const { title, description, active, type = 'website', image } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site ?? 'http://localhost:4321');
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url.href} />
+
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content="Сашковости" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url.href} />
+    {image && <meta property="og:image" content={image} />}
+    <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+
+    <script is:inline>
+      // До первой отрисовки, чтобы тема не мигала.
+      const saved = localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.dataset.theme = saved;
+      }
+    </script>
+  </head>
+
+  <body>
+    <a class="skip" href="#soderzhanie">К содержанию</a>
+
+    <div class="page">
+      <Masthead active={active} />
+
+      <main id="soderzhanie">
+        <slot />
+      </main>
+
+      <footer class="footer">
+        <p>Сашковости, {year}</p>
+        <p>Издание не является средством массовой информации.</p>
+      </footer>
+    </div>
+  </body>
+</html>
+
+<style>
+  .page {
+    max-width: 60rem;
+    margin-inline: auto;
+    padding-inline: var(--pad);
+    padding-bottom: 5rem;
+  }
+
+  .skip {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .skip:focus {
+    left: var(--pad);
+    top: 0.75rem;
+    z-index: 10;
+    padding: 0.5rem 0.75rem;
+    background-color: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-top: 5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+</style>

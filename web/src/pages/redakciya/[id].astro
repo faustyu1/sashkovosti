@@ -1,0 +1,66 @@
+---
+import Base from '../../layouts/Base.astro';
+import ArticleEditor from '../../components/ArticleEditor.astro';
+import { getAdminArticle, getRubrics, ApiError, type AdminArticle, type Rubric } from '../../lib/api';
+
+const me = Astro.locals.me;
+if (!me?.isEditor) return Astro.rewrite('/404');
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id)) return Astro.rewrite('/404');
+
+const cookie = Astro.request.headers.get('cookie');
+
+let article: AdminArticle;
+try {
+  article = await getAdminArticle(id, cookie);
+} catch (error) {
+  if (error instanceof ApiError && error.isNotFound) return Astro.rewrite('/404');
+  throw error;
+}
+
+let rubrics: Rubric[] = [];
+try {
+  rubrics = await getRubrics();
+} catch {
+  rubrics = [];
+}
+
+const error = Astro.url.searchParams.get('oshibka') ?? undefined;
+const saved = Astro.url.searchParams.get('sohraneno') === '1';
+---
+
+<Base title={`${article.title} — Редакция`} description="Правка материала.">
+  <header class="head">
+    <p class="crumb"><a href="/redakciya">Редакция</a></p>
+    <h1>{article.title}</h1>
+  </header>
+  <ArticleEditor article={article} rubrics={rubrics} error={error} saved={saved} />
+</Base>
+
+<style>
+  .head {
+    padding-block: 1.5rem 1.75rem;
+  }
+
+  .crumb a {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--violet);
+  }
+
+  .crumb a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .head h1 {
+    margin-top: 0.3rem;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+</style>
