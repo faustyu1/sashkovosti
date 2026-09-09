@@ -4,7 +4,12 @@
 #
 # Что меняется против разработки: домен вместо localhost, вход без проверки
 # выключен, живой бот Telegram и туннель Cloudflare как единственная дорога
-# снаружи. Порты сервисов остаются на петле — наружу их публиковать нельзя.
+# снаружи. Порты не публикуются вовсе: сервисы разговаривают по докер-сети,
+# а снаружи всё приходит туннелем. Заодно нечему спорить с чужими портами
+# на той же машине.
+#
+# `!reset` требует Compose 2.24 и новее. Заглянуть в базу с сервера:
+# docker compose ... exec db psql -U news -d sashkovosti
 #
 # SITE_HOST задаётся в punycode. Домен кириллический, но в заголовках его
 # так и не бывает: браузер шлёт Origin в punycode, и с кириллицей проверка
@@ -15,7 +20,11 @@ x-site-prod: &site-prod
   SITE_URL: "https://${SITE_HOST:?домен в punycode, например SITE_HOST=xn--80aa3c3a.xn--b1amnebsh.xn--d1acj3b}"
 
 services:
+  db:
+    ports: !reset []
+
   api:
+    ports: !reset []
     environment:
       <<: *site-prod
       CORS_ORIGINS: "https://${SITE_HOST}"
@@ -29,6 +38,7 @@ services:
       DEV_LOGIN: "false"
 
   web:
+    ports: !reset []
     build:
       args:
         # Пусто: сайт и API на одном домене, браузеру хватает пути /api/...
