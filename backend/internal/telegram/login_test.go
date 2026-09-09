@@ -64,6 +64,22 @@ func TestVerifyAcceptsGenuineSignature(t *testing.T) {
 	}
 }
 
+// next и другие параметры добавляет сам сайт, а не Telegram: виджет их не
+// подписывает, и в расчёт подписи они не должны попадать.
+func TestVerifyIgnoresSiteParams(t *testing.T) {
+	now := time.Now()
+	values := sign(fresh(now), botToken)
+	values.Set("next", "/material/1#obsuzhdenie")
+
+	user, err := Verify(values, botToken, now)
+	if err != nil {
+		t.Fatalf("подпись с параметром next отвергнута: %v", err)
+	}
+	if user.ID != 778899 {
+		t.Errorf("id: got %d, want 778899", user.ID)
+	}
+}
+
 func TestVerifyRejectsTamperedField(t *testing.T) {
 	now := time.Now()
 	values := sign(fresh(now), botToken)

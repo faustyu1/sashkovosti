@@ -68,12 +68,15 @@ func Verify(values url.Values, botToken string, now time.Time) (User, error) {
 		return User{}, ErrNoHash
 	}
 
-	pairs := make([]string, 0, len(values))
-	for key, vals := range values {
-		if key == "hash" || len(vals) == 0 {
-			continue
+	// Telegram подписывает ровно эти поля. Всё остальное в запросе —
+	// например, next для возврата на статью — добавляет сам сайт, и в
+	// подпись оно не входит: включать его значит считать подпись неверной.
+	signedFields := []string{"auth_date", "first_name", "id", "last_name", "photo_url", "username"}
+	pairs := make([]string, 0, len(signedFields))
+	for _, key := range signedFields {
+		if vals, ok := values[key]; ok && len(vals) > 0 {
+			pairs = append(pairs, key+"="+vals[0])
 		}
-		pairs = append(pairs, key+"="+vals[0])
 	}
 	sort.Strings(pairs)
 
