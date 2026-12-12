@@ -6,6 +6,7 @@ x-site: &site
 
 services:
   migrate:
+    profiles: ["migrate"]
     image: migrate/migrate:v4.18.1
     networks:
       - default
@@ -37,9 +38,6 @@ services:
       - media:/media
     ports:
       - "127.0.0.1:8080:8080"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
     restart: unless-stopped
 
   web:
