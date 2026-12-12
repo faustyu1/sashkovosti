@@ -20,9 +20,6 @@ x-site-prod: &site-prod
   SITE_URL: "https://${SITE_HOST:?домен в punycode, например SITE_HOST=xn--80aa3c3a.xn--b1amnebsh.xn--d1acj3b}"
 
 services:
-  db:
-    ports: !reset []
-
   api:
     ports: !reset []
     environment:
